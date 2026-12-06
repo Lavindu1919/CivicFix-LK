@@ -4,7 +4,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
-
+const authRoutes = require("./routes/authRoutes");
 const connectDB = require("./config/db");
 
 const healthRoutes = require("./routes/healthRoutes");
@@ -27,6 +27,7 @@ app.get("/", (req, res) => {
 
 // API routes
 app.use("/api/health", healthRoutes);
+app.use("/api/auth", authRoutes);
 
 // Start server
 const startServer = async () => {

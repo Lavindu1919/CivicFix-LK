@@ -2,6 +2,7 @@ const streamifier = require("streamifier");
 const cloudinary = require("../config/cloudinary");
 const Report = require("../models/Report");
 const User = require("../models/User");
+const { createNotification } = require("../services/notificationService");
 
 const VALID_STATUSES = ["PENDING", "UNDER_REVIEW", "IN_PROGRESS", "RESOLVED"];
 
@@ -14,7 +15,7 @@ const uploadToCloudinary = (buffer) =>
     streamifier.createReadStream(buffer).pipe(stream);
   });
 
-// CREATE
+// CREATE REPORT
 const createReport = async (req, res) => {
   try {
     const { title, description, category, latitude, longitude, address } = req.body;
@@ -99,6 +100,7 @@ const getReportById = async (req, res) => {
     const report = await Report.findById(req.params.id)
       .populate("reporter", "fullName")
       .populate("assignedTo", "fullName");
+
     if (!report) {
       return res.status(404).json({ success: false, message: "Report not found" });
     }
@@ -130,7 +132,7 @@ const getManageReports = async (req, res) => {
   }
 };
 
-// UPDATE STATUS
+// UPDATE STATUS (admin or assigned officer)
 const updateReportStatus = async (req, res) => {
   try {
     const { status, note } = req.body;
@@ -163,6 +165,15 @@ const updateReportStatus = async (req, res) => {
     });
     await report.save();
 
+    if (!report.reporter.equals(req.user._id)) {
+      await createNotification({
+        user: report.reporter,
+        title: "Report update",
+        message: `Your report "${report.title}" is now ${status.replace("_", " ").toLowerCase()}.`,
+        report: report._id,
+      });
+    }
+
     return res.status(200).json({ success: true, message: "Status updated", report });
   } catch (error) {
     console.error("Update status error:", error);
@@ -185,9 +196,11 @@ const assignReport = async (req, res) => {
       return res.status(404).json({ success: false, message: "Report not found" });
     }
 
+    const wasPending = report.status === "PENDING";
+
     report.assignedTo = officer._id;
 
-    if (report.status === "PENDING") {
+    if (wasPending) {
       report.status = "UNDER_REVIEW";
       report.statusHistory.push({
         status: "UNDER_REVIEW",
@@ -198,10 +211,62 @@ const assignReport = async (req, res) => {
 
     await report.save();
 
+    await createNotification({
+      user: officer._id,
+      title: "New assignment",
+      message: `You have been assigned: "${report.title}".`,
+      report: report._id,
+    });
+
+    if (wasPending) {
+      await createNotification({
+        user: report.reporter,
+        title: "Report update",
+        message: `Your report "${report.title}" is now under review.`,
+        report: report._id,
+      });
+    }
+
     return res.status(200).json({ success: true, message: "Officer assigned", report });
   } catch (error) {
     console.error("Assign error:", error);
     return res.status(500).json({ success: false, message: "Failed to assign officer" });
+  }
+};
+
+// STATS FOR THE LOGGED-IN USER
+const getMyStats = async (req, res) => {
+  try {
+    const rows = await Report.aggregate([
+      { $match: { reporter: req.user._id } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]);
+
+    const counts = Object.fromEntries(rows.map((r) => [r._id, r.count]));
+    const pending = counts.PENDING || 0;
+    const inProgress = (counts.UNDER_REVIEW || 0) + (counts.IN_PROGRESS || 0);
+    const resolved = counts.RESOLVED || 0;
+
+    return res.status(200).json({
+      success: true,
+      stats: { submitted: pending + inProgress + resolved, inProgress, resolved },
+    });
+  } catch (error) {
+    console.error("Stats error:", error);
+    return res.status(500).json({ success: false, message: "Failed to load stats" });
+  }
+};
+
+// RECENT COMMUNITY REPORTS
+const getRecentReports = async (req, res) => {
+  try {
+    const reports = await Report.find()
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .select("title category status address createdAt");
+    return res.status(200).json({ success: true, reports });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Failed to load reports" });
   }
 };
 
@@ -213,4 +278,6 @@ module.exports = {
   getManageReports,
   updateReportStatus,
   assignReport,
+  getMyStats,
+  getRecentReports,
 };

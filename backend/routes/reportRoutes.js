@@ -12,11 +12,18 @@ const {
   getManageReports,
   updateReportStatus,
   assignReport,
+  getMyStats,
+  getRecentReports,
 } = require("../controllers/reportController");
 
 router.post("/", protect, upload.array("images", 3), createReport);
+
+// Fixed paths must stay ABOVE "/:id"
 router.get("/mine", protect, getMyReports);
+router.get("/stats", protect, getMyStats);
+router.get("/recent", protect, getRecentReports);
 router.get("/manage", protect, authorize("ADMIN", "OFFICER"), getManageReports);
+
 router.get("/", protect, getReports);
 router.get("/:id", protect, getReportById);
 

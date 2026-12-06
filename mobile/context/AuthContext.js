@@ -22,8 +22,7 @@ export const AuthProvider = ({ children }) => {
         const token = await SecureStore.getItemAsync("authToken");
 
         if (token) {
-          api.defaults.headers.common.Authorization =
-            `Bearer ${token}`;
+          api.defaults.headers.common.Authorization = `Bearer ${token}`;
 
           const response = await api.get("/auth/me");
 
@@ -31,9 +30,7 @@ export const AuthProvider = ({ children }) => {
         }
       } catch (error) {
         await SecureStore.deleteItemAsync("authToken");
-
         delete api.defaults.headers.common.Authorization;
-
         setUser(null);
       } finally {
         setLoading(false);
@@ -45,17 +42,12 @@ export const AuthProvider = ({ children }) => {
 
   // Login
   const login = async (email, password) => {
-    const response = await api.post("/auth/login", {
-      email,
-      password,
-    });
+    const response = await api.post("/auth/login", { email, password });
 
     const { token, user } = response.data;
 
     await SecureStore.setItemAsync("authToken", token);
-
-    api.defaults.headers.common.Authorization =
-      `Bearer ${token}`;
+    api.defaults.headers.common.Authorization = `Bearer ${token}`;
 
     setUser(user);
 
@@ -64,29 +56,27 @@ export const AuthProvider = ({ children }) => {
 
   // Register
   const register = async (userData) => {
-    const response = await api.post(
-      "/auth/register",
-      userData
-    );
+    const response = await api.post("/auth/register", userData);
 
     const { token, user } = response.data;
 
     await SecureStore.setItemAsync("authToken", token);
-
-    api.defaults.headers.common.Authorization =
-      `Bearer ${token}`;
+    api.defaults.headers.common.Authorization = `Bearer ${token}`;
 
     setUser(user);
 
     return user;
   };
 
+  // Update user in context (after profile edit)
+  const updateUser = (updatedUser) => {
+    setUser(updatedUser);
+  };
+
   // Logout
   const logout = async () => {
     await SecureStore.deleteItemAsync("authToken");
-
     delete api.defaults.headers.common.Authorization;
-
     setUser(null);
   };
 
@@ -97,6 +87,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         login,
         register,
+        updateUser,
         logout,
       }}
     >

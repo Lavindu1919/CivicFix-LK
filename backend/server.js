@@ -8,6 +8,8 @@ const authRoutes = require("./routes/authRoutes");
 const connectDB = require("./config/db");
 
 const healthRoutes = require("./routes/healthRoutes");
+const reportRoutes = require("./routes/reportRoutes");
+const userRoutes = require("./routes/userRoutes");
 
 const app = express();
 
@@ -28,6 +30,8 @@ app.get("/", (req, res) => {
 // API routes
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/users", userRoutes);
 
 // Start server
 const startServer = async () => {
